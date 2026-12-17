@@ -1,0 +1,14 @@
+{
+  "name": "gerador-prompts-3d",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Gerador de prompts de cena para vídeos 3D, com login e cobrança por Pix",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test/run.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
