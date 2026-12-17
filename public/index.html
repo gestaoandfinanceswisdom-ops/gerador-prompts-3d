@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Gerador de prompts 3D</title>
+  <meta name="description" content="Escreva a ideia do vídeo em português e receba prompts de cena em inglês, com até 900 caracteres, para colar no YouTube Create.">
+  <meta name="color-scheme" content="light dark">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700&family=DM+Sans:wght@400;500;700&family=JetBrains+Mono:wght@500&display=swap">
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Gerador de prompts 3D</h1>
+    <p class="lead">Escreva a ideia do vídeo em português. O Claude devolve o prompt de cena em inglês, com até 900 caracteres, pronto para colar no YouTube Create.</p>
+  </header>
+
+  <div class="account" id="account" hidden>
+    <div class="account-info">
+      <span class="account-email" id="account-email"></span>
+      <span class="badge" id="credits-badge" aria-live="polite"></span>
+    </div>
+    <div class="account-actions">
+      <button class="buy-btn" type="button" id="open-buy">Comprar mais usos</button>
+      <button class="ghost" type="button" id="logout">Sair</button>
+    </div>
+  </div>
+
+  <section class="viral" aria-labelledby="viral-title">
+    <h2 id="viral-title">Vídeos que viralizaram</h2>
+    <div class="viral-grid">
+      <figure class="clip">
+        <video src="/videos/viral-1200k.mp4" poster="/videos/viral-1200k.jpg" controls playsinline preload="none" aria-label="Vídeo viral com 1,2 milhão de visualizações"></video>
+        <figcaption class="clip-views"><span class="clip-num">1,2 mi</span><span class="clip-label">visualizações</span></figcaption>
+      </figure>
+      <figure class="clip">
+        <video src="/videos/viral-155k.mp4" poster="/videos/viral-155k.jpg" controls playsinline preload="none" aria-label="Vídeo viral com 155 mil visualizações"></video>
+        <figcaption class="clip-views"><span class="clip-num">155 mil</span><span class="clip-label">visualizações</span></figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="panel" id="auth" hidden aria-labelledby="auth-title">
+    <div>
+      <h2 id="auth-title">Entre para criar seus prompts</h2>
+      <p class="hint" id="auth-offer"></p>
+    </div>
+    <div class="tabs" role="tablist" aria-label="Entrar ou criar conta">
+      <button type="button" role="tab" id="tab-login" aria-selected="true">Entrar</button>
+      <button type="button" role="tab" id="tab-signup" aria-selected="false">Criar conta</button>
+    </div>
+    <form id="auth-form" class="stack">
+      <div>
+        <label class="title" for="email">E-mail</label>
+        <input type="email" id="email" name="email" autocomplete="email" inputmode="email" required>
+      </div>
+      <div>
+        <label class="title" for="password">Senha</label>
+        <input type="password" id="password" name="password" autocomplete="current-password" minlength="8" required>
+        <p class="hint" id="password-hint" hidden>Pelo menos 8 caracteres.</p>
+      </div>
+      <button class="primary" type="submit" id="auth-submit">Entrar</button>
+      <p class="status" id="auth-status" role="status" aria-live="polite"></p>
+    </form>
+  </section>
+
+  <form class="panel" id="form" autocomplete="off" hidden>
+    <div>
+      <label class="title" for="idea">Ideia do vídeo</label>
+      <p class="hint">Conte a história do jeito que você falaria para um amigo.</p>
+      <textarea id="idea" rows="5" maxlength="1000">Um homem de carro de luxo chega na rua, a moça espera ele abrir a porta, ele olha o relógio e vai embora sem abrir. Ela fica parada, de braços cruzados.</textarea>
+    </div>
+
+    <div class="row">
+      <div>
+        <label class="title" for="style">Estilo</label>
+        <select id="style">
+          <option value="pixar">3D estilo Pixar</option>
+          <option value="future">Aventura futurista</option>
+          <option value="cine">3D cinematográfico</option>
+        </select>
+      </div>
+      <div>
+        <span class="group-title" id="scenes-label">Número de cenas (10s cada)</span>
+        <div class="seg" role="radiogroup" aria-labelledby="scenes-label">
+          <input type="radio" name="scenes" id="s1" value="1"><label for="s1">1</label>
+          <input type="radio" name="scenes" id="s2" value="2"><label for="s2">2</label>
+          <input type="radio" name="scenes" id="s3" value="3" checked><label for="s3">3</label>
+        </div>
+      </div>
+    </div>
+
+    <label class="check" for="safe">
+      <input type="checkbox" id="safe" checked>
+      <span><b>Sem nomes e marcas</b><small>Descreve os personagens só pela aparência, para a ferramenta não bloquear o vídeo.</small></span>
+    </label>
+
+    <button class="primary" type="submit" id="go">Criar prompts</button>
+    <p class="hint center" id="cost-hint"></p>
+    <p class="status" id="status" role="status" aria-live="polite"></p>
+  </form>
+
+  <section aria-labelledby="res-title">
+    <div class="results-head">
+      <h2 id="res-title">Seus prompts</h2>
+      <button class="ghost" type="button" id="copyall">Copiar todas as cenas</button>
+    </div>
+    <div class="scenes" id="scenes"></div>
+    <p class="how">Como usar: copie uma cena, cole no YouTube Create, gere o clipe de 10s e repita com a próxima cena.</p>
+  </section>
+
+  <footer class="foot">Pagamento por Pix, processado pelo Mercado Pago. Os usos não vencem.</footer>
+</main>
+
+<dialog id="buy" aria-labelledby="buy-title">
+  <div class="dialog-body">
+    <h2 id="buy-title">Comprar usos</h2>
+    <p class="buy-reason" id="buy-reason" hidden></p>
+    <p class="buy-offer"><span class="buy-uses" id="buy-uses"></span> <span class="buy-price" id="buy-price"></span></p>
+    <p class="hint">Cada clique em "Criar prompts" usa 1 uso, mesmo com 3 cenas.</p>
+
+    <div id="buy-loading" class="status" hidden>Gerando o Pix…</div>
+
+    <div id="buy-qr" class="stack" hidden>
+      <img id="qr-img" alt="QR Code do Pix" width="220" height="220">
+      <div>
+        <label class="title" for="qr-code">Pix copia e cola</label>
+        <textarea id="qr-code" rows="3" readonly></textarea>
+      </div>
+      <button class="primary" type="button" id="copy-pix">Copiar código Pix</button>
+      <p class="hint center">Abra o app do seu banco, escolha Pix copia e cola e cole o código. Depois volte aqui: os usos entram sozinhos.</p>
+    </div>
+
+    <p class="status" id="buy-status" role="status" aria-live="polite"></p>
+    <button class="ghost" type="button" id="buy-close">Fechar</button>
+  </div>
+</dialog>
+</body>
+</html>
