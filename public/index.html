@@ -21,6 +21,7 @@
     <div class="account-info">
       <span class="account-email" id="account-email"></span>
       <span class="badge" id="credits-badge" aria-live="polite"></span>
+      <span class="plan-line" id="plan-line"></span>
     </div>
     <div class="account-actions">
       <button class="buy-btn" type="button" id="open-buy">Comprar mais usos</button>
@@ -69,8 +70,18 @@
   <form class="panel" id="form" autocomplete="off" hidden>
     <div>
       <label class="title" for="idea">Ideia do vídeo</label>
-      <p class="hint">Conte a história do jeito que você falaria para um amigo.</p>
-      <textarea id="idea" rows="5" maxlength="1000">Um homem de carro de luxo chega na rua, a moça espera ele abrir a porta, ele olha o relógio e vai embora sem abrir. Ela fica parada, de braços cruzados.</textarea>
+      <p class="hint">Conte a história do jeito que você falaria para um amigo. Pode ser longa, até 30.000 caracteres.</p>
+      <textarea id="idea" rows="7" maxlength="30000">Um homem de carro de luxo chega na rua, a moça espera ele abrir a porta, ele olha o relógio e vai embora sem abrir. Ela fica parada, de braços cruzados.</textarea>
+      <p class="hint count-line"><span id="idea-count">0 / 30000</span></p>
+    </div>
+
+    <div>
+      <span class="group-title" id="photos-label">Fotos dos personagens (opcional)</span>
+      <p class="hint">Não quer descrever o personagem? Envie até 4 fotos ou imagens dele e o Claude descreve o visual nos prompts.</p>
+      <div class="photos" id="photos" aria-live="polite"></div>
+      <input type="file" id="photo-input" accept="image/*" multiple hidden>
+      <button class="ghost" type="button" id="photo-add" aria-describedby="photos-label">Adicionar foto</button>
+      <p class="status" id="photo-status" role="status" aria-live="polite"></p>
     </div>
 
     <div class="row">
@@ -87,7 +98,9 @@
         <div class="seg" role="radiogroup" aria-labelledby="scenes-label">
           <input type="radio" name="scenes" id="s1" value="1"><label for="s1">1</label>
           <input type="radio" name="scenes" id="s2" value="2"><label for="s2">2</label>
-          <input type="radio" name="scenes" id="s3" value="3" checked><label for="s3">3</label>
+          <input type="radio" name="scenes" id="s3" value="3"><label for="s3">3</label>
+          <input type="radio" name="scenes" id="s4" value="4"><label for="s4">4</label>
+          <input type="radio" name="scenes" id="s5" value="5" checked><label for="s5">5</label>
         </div>
       </div>
     </div>
@@ -111,19 +124,23 @@
     <p class="how">Como usar: copie uma cena, cole no YouTube Create, gere o clipe de 10s e repita com a próxima cena.</p>
   </section>
 
-  <footer class="foot">Pagamento por Pix, processado pelo Mercado Pago. Os usos não vencem.</footer>
+  <footer class="foot">Pagamento por Pix, processado pelo Mercado Pago. Os usos do pacote avulso não vencem; os planos valem por 30 dias.</footer>
 </main>
 
 <dialog id="buy" aria-labelledby="buy-title">
   <div class="dialog-body">
-    <h2 id="buy-title">Comprar usos</h2>
+    <h2 id="buy-title">Escolha seu plano</h2>
     <p class="buy-reason" id="buy-reason" hidden></p>
-    <p class="buy-offer"><span class="buy-uses" id="buy-uses"></span> <span class="buy-price" id="buy-price"></span></p>
-    <p class="hint">Cada clique em "Criar prompts" usa 1 uso, mesmo com 3 cenas.</p>
+
+    <div id="buy-choose" class="stack">
+      <div class="plans" id="plans"></div>
+      <p class="hint">Cada clique em "Criar prompts" usa 1 uso, mesmo com 5 cenas e fotos. Os planos valem por 30 dias e não renovam sozinhos. Comprar de novo antes de vencer soma os usos que sobraram.</p>
+    </div>
 
     <div id="buy-loading" class="status" hidden>Gerando o Pix…</div>
 
     <div id="buy-qr" class="stack" hidden>
+      <p class="buy-offer"><span class="buy-uses" id="buy-uses"></span> <span class="buy-price" id="buy-price"></span></p>
       <img id="qr-img" alt="QR Code do Pix" width="220" height="220">
       <div>
         <label class="title" for="qr-code">Pix copia e cola</label>
@@ -131,6 +148,7 @@
       </div>
       <button class="primary" type="button" id="copy-pix">Copiar código Pix</button>
       <p class="hint center">Abra o app do seu banco, escolha Pix copia e cola e cole o código. Depois volte aqui: os usos entram sozinhos.</p>
+      <button class="ghost" type="button" id="buy-back">Escolher outro plano</button>
     </div>
 
     <p class="status" id="buy-status" role="status" aria-live="polite"></p>

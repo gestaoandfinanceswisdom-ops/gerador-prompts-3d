@@ -4,7 +4,9 @@
   const EXAMPLE = 'Vertical 3D animated movie scene, soft cinematic light, expressive characters with big eyes. A tall man in a sharp navy suit steps out of a shiny luxury car on a sunny city street. A young woman in a yellow dress waits next to the passenger door, smiling, expecting him to open it for her. He checks his watch, shrugs, and walks away, leaving her standing there. Her smile fades, she crosses her arms and tilts her head. Slow push-in camera, warm golden hour glow, smooth animation, car reflections, no text on screen.';
 
   const $ = (id) => document.getElementById(id);
-  const state = { user: null, pack: { uses: 20, price: '4.99' }, authMode: 'login', orderId: null, pollTimer: null };
+  const state = { user: null, pack: { uses: 20, price: '4.99' }, plans: [], authMode: 'login', orderId: null, pollTimer: null, photos: [] };
+  const MAX_PHOTOS = 4;
+  const MAX_IDEA = 30000;
 
   /* ---------- utilidades ---------- */
   async function api(path, method = 'GET', body) {
@@ -45,16 +47,23 @@
     $('account').hidden = !u;
     $('auth').hidden = !!u;
     $('form').hidden = !u;
-    $('auth-offer').textContent = usesWord(state.pack.uses) + ' por ' + money(state.pack.price) + ', pagos por Pix.';
+    $('auth-offer').textContent = usesWord(state.pack.uses) + ' por ' + money(state.pack.price) + ' ou planos de 30 dias, pagos por Pix.';
     if (u) {
       $('account-email').textContent = u.email;
       const badge = $('credits-badge');
       badge.textContent = usesWord(u.credits);
       badge.setAttribute('data-empty', String(u.credits < 1));
-      $('cost-hint').textContent = 'Cada clique usa 1 uso, mesmo com 3 cenas.';
+      $('cost-hint').textContent = 'Cada clique usa 1 uso, mesmo com 5 cenas e fotos.';
+      const pl = u.plan;
+      $('plan-line').textContent = pl ? 'Plano ' + pl.name + ': ' + usesWord(pl.usesLeft) + ' até ' + new Date(pl.expiresAt).toLocaleDateString('pt-BR') : '';
     }
   }
   function setCredits(n) { if (state.user) { state.user.credits = n; render(); } }
+  // atualiza saldo e plano de uma vez, quando o servidor manda o usuário completo
+  function applyUser(data) {
+    if (data && data.user && state.user) { state.user = Object.assign(state.user, data.user); render(); }
+    else if (data && typeof data.credits === 'number') setCredits(data.credits);
+  }
 
   /* ---------- entrar e criar conta ---------- */
   function setAuthMode(mode) {
@@ -85,6 +94,7 @@
       });
       state.user = data.user;
       state.pack = data.pack || state.pack;
+      state.plans = data.plans || state.plans;
       $('password').value = '';
       render();
     } catch (err) {
@@ -152,6 +162,74 @@
   }
   const currentTexts = () => Array.from(document.querySelectorAll('#scenes textarea')).map((t) => t.value.trim());
 
+
+  /* ---------- fotos dos personagens ---------- */
+  // Reduz a foto no próprio celular (lado maior 1024px, JPEG) para o envio ser leve e rápido.
+  function shrinkImage(file) {
+    return new Promise((resolve, reject) => {
+      const fr = new FileReader();
+      fr.onerror = () => reject(new Error('read'));
+      fr.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('decode'));
+        img.onload = () => {
+          const scale = Math.min(1, 1024 / Math.max(img.naturalWidth, img.naturalHeight));
+          const w = Math.max(1, Math.round(img.naturalWidth * scale));
+          const h = Math.max(1, Math.round(img.naturalHeight * scale));
+          const c = document.createElement('canvas');
+          c.width = w; c.height = h;
+          const ctx = c.getContext('2d');
+          ctx.fillStyle = '#fff';
+          ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          const url = c.toDataURL('image/jpeg', 0.82);
+          resolve({ url, data: url.slice(url.indexOf(',') + 1) });
+        };
+        img.src = fr.result;
+      };
+      fr.readAsDataURL(file);
+    });
+  }
+  function renderPhotos() {
+    const box = $('photos');
+    box.textContent = '';
+    state.photos.forEach((p, i) => {
+      const w = document.createElement('div');
+      w.className = 'photo';
+      const im = document.createElement('img');
+      im.src = p.url;
+      im.alt = 'Foto ' + (i + 1);
+      const num = document.createElement('span');
+      num.className = 'num';
+      num.textContent = 'Foto ' + (i + 1);
+      const x = document.createElement('button');
+      x.type = 'button';
+      x.setAttribute('aria-label', 'Remover foto ' + (i + 1));
+      x.textContent = '×';
+      x.addEventListener('click', () => { state.photos.splice(i, 1); renderPhotos(); setText('photo-status', ''); });
+      w.append(im, num, x);
+      box.appendChild(w);
+    });
+    $('photo-add').disabled = state.photos.length >= MAX_PHOTOS;
+    $('photo-add').textContent = state.photos.length ? 'Adicionar outra foto' : 'Adicionar foto';
+  }
+  async function addPhotos(files) {
+    setText('photo-status', '');
+    const room = MAX_PHOTOS - state.photos.length;
+    const list = Array.from(files).slice(0, room);
+    if (files.length > room) setText('photo-status', 'O máximo é ' + MAX_PHOTOS + ' fotos.', 'warn');
+    for (const f of list) {
+      if (!f.type.startsWith('image/')) { setText('photo-status', 'Escolha um arquivo de imagem.', 'warn'); continue; }
+      try { state.photos.push(await shrinkImage(f)); }
+      catch (_) { setText('photo-status', 'Não consegui abrir essa imagem. Tente uma foto em JPG ou PNG.', 'warn'); }
+    }
+    renderPhotos();
+  }
+  function updateIdeaCount() {
+    const n = $('idea').value.length;
+    $('idea-count').textContent = n + ' / ' + MAX_IDEA;
+  }
+
   /* ---------- gerar ---------- */
   async function generate(e) {
     e.preventDefault();
@@ -166,19 +244,22 @@
       const data = await api('/api/generate', 'POST', {
         idea,
         style: $('style').value,
-        scenes: Number((document.querySelector('input[name="scenes"]:checked') || {}).value || 3),
-        safe: $('safe').checked
+        scenes: Number((document.querySelector('input[name="scenes"]:checked') || {}).value || 5),
+        safe: $('safe').checked,
+        images: state.photos.map((p) => ({ type: 'image/jpeg', data: p.data }))
       });
       renderScenes(data.scenes, false);
-      setCredits(data.credits);
+      applyUser(data);
       setText('status', 'Pronto. Você pode editar o texto antes de copiar.');
       $('scenes').scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (err) {
       if (err.status === 401) { state.user = null; render(); }
       else if (err.message === 'no_credits') { openBuy('Seus usos acabaram.'); }
       else if (err.message === 'too_many') setText('status', 'Muitos pedidos seguidos. Espere um pouco e tente de novo.', 'warn');
+      else if (err.message === 'invalid_images' || err.status === 413) setText('status', 'Não consegui enviar as fotos. Remova uma delas ou escolha fotos menores.', 'warn');
+      else if (err.message === 'invalid_idea') setText('status', 'A ideia precisa ter entre 3 e ' + MAX_IDEA + ' caracteres.', 'warn');
       else if (err.message === 'ai_failed') {
-        if (err.data && typeof err.data.credits === 'number') setCredits(err.data.credits);
+        applyUser(err.data);
         setText('status', 'Não consegui criar agora. Seu uso foi devolvido, tente de novo.', 'bad');
       } else setText('status', 'Não consegui criar agora. Tente de novo.', 'bad');
     } finally {
@@ -199,20 +280,49 @@
     if (typeof dlg.close === 'function') { if (dlg.open) dlg.close(); } else dlg.removeAttribute('open');
   }
 
-  async function openBuy(reason) {
+  function showChoose() {
+    stopPolling();
+    state.orderId = null;
+    $('buy-choose').hidden = false;
+    $('buy-qr').hidden = true;
+    $('buy-loading').hidden = true;
+    setText('buy-status', '');
+  }
+  function planButton(id, title, info, price, uses) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'plan';
+    b.dataset.product = id;
+    const n = document.createElement('span'); n.className = 'plan-name'; n.textContent = title;
+    const p = document.createElement('span'); p.className = 'plan-price'; p.textContent = money(price);
+    const i = document.createElement('span'); i.className = 'plan-info'; i.textContent = info;
+    const per = document.createElement('span'); per.className = 'plan-per'; per.textContent = money(Number(price) / uses) + ' por uso';
+    b.append(n, p, i, per);
+    b.addEventListener('click', () => startCheckout(id, title, uses, price));
+    return b;
+  }
+  function openBuy(reason) {
     if (!state.user) return;
-    $('buy-uses').textContent = usesWord(state.pack.uses);
-    $('buy-price').textContent = money(state.pack.price);
     const r = $('buy-reason');
     r.hidden = !reason;
     r.textContent = reason || '';
+    const box = $('plans');
+    box.textContent = '';
+    state.plans.forEach((pl) => box.appendChild(planButton(pl.id, 'Plano ' + pl.name, usesWord(pl.uses) + ' por ' + pl.days + ' dias', pl.price, pl.uses)));
+    box.appendChild(planButton('pack', 'Pacote avulso', usesWord(state.pack.uses) + ', não vencem', state.pack.price, state.pack.uses));
+    showChoose();
+    showDialog();
+  }
+  async function startCheckout(product, title, uses, price) {
+    $('buy-choose').hidden = true;
     $('buy-qr').hidden = true;
     $('buy-loading').hidden = false;
     setText('buy-status', '');
-    showDialog();
     try {
-      const order = await api('/api/checkout', 'POST', {});
+      const order = await api('/api/checkout', 'POST', { product });
       state.orderId = order.orderId;
+      $('buy-uses').textContent = title + ' · ' + usesWord(uses);
+      $('buy-price').textContent = money(price);
       if (order.qr_code_base64) $('qr-img').src = 'data:image/png;base64,' + order.qr_code_base64;
       $('qr-img').hidden = !order.qr_code_base64;
       $('qr-code').value = order.qr_code;
@@ -224,6 +334,7 @@
     } catch (err) {
       $('buy-loading').hidden = true;
       if (err.status === 401) { closeBuy(); state.user = null; render(); return; }
+      $('buy-choose').hidden = false;
       const msg = err.message === 'too_many' ? 'Muitas tentativas. Espere um pouco e tente de novo.'
         : err.message === 'payments_not_configured' ? 'O pagamento ainda não está disponível. Fale com o suporte.'
         : 'Não consegui gerar o Pix agora. Tente de novo em instantes.';
@@ -236,7 +347,7 @@
       const o = await api('/api/orders/' + encodeURIComponent(state.orderId));
       if (o.status === 'paid') {
         stopPolling();
-        setCredits(o.credits);
+        applyUser(o);
         $('buy-qr').hidden = true;
         setText('buy-status', 'Pagamento confirmado! Seus usos já estão na conta.', 'ok');
       } else if (o.status === 'closed' || o.status === 'mismatch') {
@@ -257,9 +368,15 @@
     $('tab-signup').addEventListener('click', () => setAuthMode('signup'));
     $('auth-form').addEventListener('submit', submitAuth);
     $('form').addEventListener('submit', generate);
+    $('idea').addEventListener('input', updateIdeaCount);
+    updateIdeaCount();
+    $('photo-add').addEventListener('click', () => $('photo-input').click());
+    $('photo-input').addEventListener('change', (e) => { const f = e.target.files; if (f && f.length) addPhotos(f).then(() => { e.target.value = ''; }); });
+    renderPhotos();
     $('logout').addEventListener('click', logout);
     $('open-buy').addEventListener('click', () => openBuy(''));
     $('buy-close').addEventListener('click', closeBuy);
+    $('buy-back').addEventListener('click', showChoose);
     dlg.addEventListener('close', stopPolling);
     $('copy-pix').addEventListener('click', () => copyFrom($('qr-code').value, $('copy-pix'), $('qr-code')));
     $('copyall').addEventListener('click', () => {
@@ -270,7 +387,7 @@
     document.addEventListener('visibilitychange', () => { if (!document.hidden && state.pollTimer) pollOrder(); });
 
     renderScenes([EXAMPLE], true);
-    api('/api/me').then((d) => { state.user = d.user; state.pack = d.pack || state.pack; render(); })
+    api('/api/me').then((d) => { state.user = d.user; state.pack = d.pack || state.pack; state.plans = d.plans || []; render(); })
       .catch(() => { render(); });
   }
   init();
